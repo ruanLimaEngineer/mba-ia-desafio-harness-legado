@@ -16,12 +16,30 @@ compose() {
   DB_PORT="${DB_PORT:-5432}" docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml" "$@"
 }
 
-# Sai com 0 se a porta estiver livre.
+# Sai com 0 se a porta estiver livre. Um servidor pode escutar só em 127.0.0.1 ou só em ::1
+# (o vite faz isso) e um bind em "::" não acusa conflito nesse caso, então primeiro tenta
+# CONECTAR nos dois endereços de loopback: se alguém atende, a porta está ocupada.
 port_free() {
   node -e "
-    const s = require('net').createServer();
-    s.once('error', () => process.exit(1));
-    s.listen(+process.argv[1], () => s.close(() => process.exit(0)));
+    const net = require('net');
+    const port = +process.argv[1];
+    const hosts = ['127.0.0.1', '::1'];
+    let pending = hosts.length;
+    let busy = false;
+    const bindTest = () => {
+      if (busy) process.exit(1);
+      const s = net.createServer();
+      s.once('error', () => process.exit(1));
+      s.listen(port, () => s.close(() => process.exit(0)));
+    };
+    for (const host of hosts) {
+      const c = net.connect({ port, host });
+      c.setTimeout(500);
+      c.once('connect', () => { busy = true; c.destroy(); });
+      c.once('error', () => c.destroy());
+      c.once('timeout', () => c.destroy());
+      c.once('close', () => { if (--pending === 0) bindTest(); });
+    }
   " "$1"
 }
 

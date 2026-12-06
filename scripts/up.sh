@@ -76,16 +76,21 @@ ENV
 
 # 8. espera ficar de pé
 wait_for() {
-  local url=$1 name=$2
+  local url=$1 name=$2 pidname=$3
   for _ in $(seq 1 60); do
+    # o processo desta cópia precisa estar vivo: senão a resposta pode ser de outra cópia
+    if ! kill -0 "$(cat "$STATE_DIR/$pidname.pid")" 2>/dev/null; then
+      echo "$name morreu ao iniciar. Veja $LOG_DIR/$pidname.log" >&2
+      exit 1
+    fi
     curl -fsS "$url" >/dev/null 2>&1 && return 0
     sleep 1
   done
   echo "$name não respondeu em 60s. Veja $LOG_DIR" >&2
   exit 1
 }
-wait_for "http://localhost:$API_PORT/api/health" "A API"
-wait_for "http://localhost:$WEB_PORT" "O front"
+wait_for "http://localhost:$API_PORT/api/health" "A API" api
+wait_for "http://localhost:$WEB_PORT" "O front" web
 
 # 9. hook de pre-commit (vale para todas as worktrees do repositório)
 if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
