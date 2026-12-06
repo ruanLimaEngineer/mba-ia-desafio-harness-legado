@@ -27,8 +27,17 @@ const G5_WEB = [
     message: 'G5: import.meta.env só pode aparecer em web/src/config/',
   },
   {
+    selector: "MemberExpression[object.type='MetaProperty'][computed=true][property.value='env']",
+    message: 'G5: import.meta.env só pode aparecer em web/src/config/',
+  },
+  {
     selector: "VariableDeclarator[init.type='MetaProperty'] > ObjectPattern > Property[key.name='env']",
     message: 'G5: import.meta.env só pode aparecer em web/src/config/',
+  },
+  {
+    // const m = import.meta  (guardar import.meta numa variável esconde o .env)
+    selector: "VariableDeclarator[init.type='MetaProperty']",
+    message: 'G5: import.meta.env só pode aparecer em web/src/config/ (não guarde import.meta numa variável)',
   },
 ]
 
