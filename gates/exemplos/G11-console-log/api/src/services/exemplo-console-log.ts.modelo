@@ -1,0 +1,4 @@
+export function depurar(valor: number): number {
+  console.log('valor recebido', valor)
+  return valor
+}
