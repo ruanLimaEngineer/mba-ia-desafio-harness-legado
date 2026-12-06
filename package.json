@@ -1,0 +1,22 @@
+{
+  "name": "balcao-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ferramentas de harness do Balcão: subida isolada por cópia, gates e hooks.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "up": "bash scripts/up.sh",
+    "down": "bash scripts/down.sh",
+    "gates": "node scripts/gates.mjs",
+    "gates:fast": "node scripts/gates.mjs --only G1,G2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "dependency-cruiser": "^17.0.0",
+    "eslint": "^9.39.0",
+    "knip": "^6.0.0",
+    "typescript-eslint": "^8.46.0"
+  }
+}

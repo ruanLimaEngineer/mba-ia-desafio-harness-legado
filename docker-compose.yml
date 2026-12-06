@@ -1,3 +1,5 @@
+# Cada cópia do repositório sobe com um nome de projeto próprio (scripts/up.sh usa -p),
+# então container, rede e volume não são compartilhados entre worktrees.
 services:
   db:
     image: postgres:16
@@ -6,9 +8,14 @@ services:
       POSTGRES_PASSWORD: balcao
       POSTGRES_DB: balcao
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U balcao -d balcao"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
 
 volumes:
   pgdata:

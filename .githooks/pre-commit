@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Bloqueia o commit se tipos (G1) ou lint (G2, G5, G11) falharem.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+echo "[pre-commit] rodando tipos e lint..."
+if ! node scripts/gates.mjs --only G1,G2; then
+  echo "[pre-commit] commit bloqueado: corrija as violações acima (ou rode 'npm run up' para instalar as dependências)." >&2
+  exit 1
+fi
