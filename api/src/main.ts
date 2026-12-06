@@ -1,7 +1,9 @@
-import { app } from './http/app'
+import { buildApp } from './composition'
+import { env } from './config/env'
+import { logger } from './utils/logger'
 
-const port = process.env.PORT || 4000
+const app = buildApp()
 
-app.listen(port, () => {
-  console.log(`API rodando em http://localhost:${port}`)
+app.listen(env.PORT, () => {
+  logger.info(`API rodando em http://localhost:${env.PORT}`)
 })

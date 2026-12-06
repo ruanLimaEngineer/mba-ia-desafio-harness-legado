@@ -1,7 +1,7 @@
 import OpenAI from 'openai'
 import { TICKET_CATEGORIES, TICKET_PRIORITIES, TicketCategory, TicketPriority } from '../domain/ticket'
 
-export type Classification = {
+type Classification = {
   category: TicketCategory
   priority: TicketPriority
 }
@@ -47,12 +47,22 @@ export function suggestReplyFake(input: { customerName: string; title: string })
   return `Olá, ${input.customerName}! Recebemos o seu chamado "${input.title}" e a nossa equipe já está analisando.`
 }
 
-function openaiClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+export type AiConfig = {
+  mode: 'fake' | 'openai'
+  apiKey?: string
 }
 
-async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> {
-  const completion = await openaiClient().chat.completions.create({
+export type AiClient = {
+  classifyTicket(ticket: TicketInput): Promise<Classification>
+  suggestReply(input: { customerName: string; title: string; description: string }): Promise<string>
+}
+
+function openaiClient(config: AiConfig) {
+  return new OpenAI({ apiKey: config.apiKey })
+}
+
+async function classifyWithOpenAI(ticket: TicketInput, config: AiConfig): Promise<Classification> {
+  const completion = await openaiClient(config).chat.completions.create({
     model: MODEL,
     response_format: { type: 'json_object' },
     messages: [
@@ -65,23 +75,29 @@ async function classifyWithOpenAI(ticket: TicketInput): Promise<Classification> 
       { role: 'user', content: `Título: ${ticket.title}\n\nDescrição: ${ticket.description}` },
     ],
   })
-  const data = JSON.parse(completion.choices[0].message.content || '{}')
-  if (!TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
+  const data = JSON.parse(completion.choices[0].message.content || '{}') as {
+    category?: TicketCategory
+    priority?: TicketPriority
+  }
+  if (!data.category || !data.priority || !TICKET_CATEGORIES.includes(data.category) || !TICKET_PRIORITIES.includes(data.priority)) {
     throw new Error('resposta da IA fora do formato')
   }
   return { category: data.category, priority: data.priority }
 }
 
-export async function classifyTicket(ticket: TicketInput): Promise<Classification> {
-  if (process.env.AI_MODE === 'openai') {
-    return classifyWithOpenAI(ticket)
+export async function classifyTicket(ticket: TicketInput, config: AiConfig = { mode: 'fake' }): Promise<Classification> {
+  if (config.mode === 'openai') {
+    return classifyWithOpenAI(ticket, config)
   }
   return classifyFake(ticket)
 }
 
-export async function suggestReply(input: { customerName: string; title: string; description: string }) {
-  if (process.env.AI_MODE === 'openai') {
-    const completion = await openaiClient().chat.completions.create({
+async function suggestReply(
+  input: { customerName: string; title: string; description: string },
+  config: AiConfig,
+): Promise<string> {
+  if (config.mode === 'openai') {
+    const completion = await openaiClient(config).chat.completions.create({
       model: MODEL,
       messages: [
         { role: 'system', content: 'Você é um atendente de suporte educado. Escreva uma resposta curta em português.' },
@@ -91,4 +107,11 @@ export async function suggestReply(input: { customerName: string; title: string;
     return completion.choices[0].message.content || ''
   }
   return suggestReplyFake(input)
+}
+
+export function createAiClient(config: AiConfig): AiClient {
+  return {
+    classifyTicket: (ticket) => classifyTicket(ticket, config),
+    suggestReply: (input) => suggestReply(input, config),
+  }
 }
