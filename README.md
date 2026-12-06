@@ -124,6 +124,24 @@ A API HTTP não mudou: mesmas rotas, corpos, status e códigos de erro.
 
 **Documentação para agentes.** O `CLAUDE.md` antigo foi aposentado: citava `api/src/controllers/`, `app.ts`, `npm run migrate` e `api/tests/`, que não existem, e mandava usar `any`, `console.log` e `kill -9`. Hoje ele só aponta para o [AGENTS.md](AGENTS.md), um índice de até 60 linhas com os comandos reais, as contas da seed, as regras de camada e os links para o detalhe.
 
+## O que foi verificado em execução
+
+Rodado em clone limpo do fork, com duas cópias (clone + `git worktree add`) ao mesmo tempo, em macOS com Docker, Node 24 e npm 11:
+
+- `npm run up` em clone novo sobe banco, migrations, seed, API, worker e front; rodar de novo sem derrubar funciona (seed idempotente, login do cliente OK).
+- Com a copia-a no ar, a copia-b subiu com porta de front, API e banco próprios e pasta de anexos própria. Um chamado "Fatura em dobro, urgente" aberto na copia-a foi triado (`billing` / `urgent`) em poucos segundos, o anexo `.txt` ficou só na pasta da copia-a, e a copia-b não viu o chamado; um chamado igual na copia-b também foi triado.
+- Suíte caixa-preta do repositório base (`blackbox/`): 51/51 contra a copia-a e 51/51 contra a copia-b, sem chave de IA.
+- `npm run gates` passa (G1 a G12). `bash kit-gates/verificar.sh . "npm run gates"`: 19 de 19 violações barradas.
+- Segundo conjunto próprio de violações, com nomes e formas diferentes das do kit (18 casos: `const { env } = process`, `import()` dinâmico de `@prisma/client`, ciclo de 3 arquivos, `console['log']`, dependência sem uso etc.): todos barrados com `ID arquivo` na lista final. Um caso expôs a lacuna da G5 com `import.meta['env']`, corrigida (incidente 5).
+- Hook: commit com erro de tipo e commit com variável sem uso foram bloqueados; o HEAD não avançou.
+- `git grep` por `eslint-disable`, `@ts-ignore`, `@ts-expect-error` e `@ts-nocheck` em `api/src` e `web/src`: nada. As configs só ignoram `node_modules`, `dist` e `coverage`.
+- `npm run down` na copia-b não afetou a copia-a (saúde da API da copia-a continuou `ok`) e a copia-b subiu de novo sem erro.
+- `AGENTS.md` tem 49 linhas; `CLAUDE.md` aponta para ele.
+
+Dois defeitos do próprio harness apareceram e foram corrigidos nesta rodada: detecção de porta ocupada (incidente 4) e a lacuna da G5 (incidente 5).
+
+Não verificado: o fluxo em navegador real (só `curl` e a resposta HTTP do front), Windows/WSL e uma máquina sem Docker em cache.
+
 ## Registro de incidentes
 
 Erros dos agentes durante este trabalho e o que mudou no harness para não se repetirem: [docs/incidentes.md](docs/incidentes.md).
